@@ -547,6 +547,9 @@ if ($SelfTest) {
 </Window>
 '@
 $win = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xaml))
+foreach ($ic in (Join-Path $PSScriptRoot 'icon.ico'), (Join-Path $PSScriptRoot 'victory-controls.ico')) {
+    if (Test-Path $ic) { try { $win.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([Uri]$ic) } catch { }; break }
+}
 $ui = @{}
 foreach ($n in $xaml.SelectNodes('//*[@*[local-name()="Name"]]')) { $nm = $n.GetAttribute('x:Name'); if ($nm) { $ui[$nm] = $win.FindName($nm) } }
 

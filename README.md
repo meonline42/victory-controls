@@ -1,4 +1,4 @@
-# VIctory Controls
+# <img src="docs/icon.png" width="40" align="top"> VIctory Controls
 
 Keyboard and mouse layout editor for games running on VIctory with
 keyboard/mouse input turned on (`VICTORY_KBM=1`).
