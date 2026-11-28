@@ -32,4 +32,5 @@ code). They only work once the game has unlocked them, after the story.
 - Windows 10/11 only. It uses the built-in PowerShell, so there's nothing to
   install.
 
-MIT license.
+MIT license. Not affiliated with Rockstar Games or Microsoft; game names are
+trademarks of their owners.
