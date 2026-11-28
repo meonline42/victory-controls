@@ -6,7 +6,8 @@
 #
 #   -SelfTest           check the presets and the file format, no window
 #   -Screenshot x.png   render the window to a png and exit (-Tab drive for the driving page)
-param([switch]$SelfTest, [string]$Screenshot = '', [ValidateSet('foot', 'drive', 'cheats')][string]$Tab = 'foot')
+#   -PrintPreview x.png render the A4 key sheet to a png and exit
+param([switch]$SelfTest, [string]$Screenshot = '', [string]$PrintPreview = '', [ValidateSet('foot', 'drive', 'cheats')][string]$Tab = 'foot')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 $Inv = [Globalization.CultureInfo]::InvariantCulture
@@ -535,7 +536,9 @@ if ($SelfTest) {
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
         <Button x:Name="DefaultsBtn" Content="Built-in defaults" Style="{StaticResource Flat}" Margin="0,0,8,0"/>
         <Button x:Name="UndoBtn" Content="Undo changes" Style="{StaticResource Flat}" Margin="0,0,8,0"/>
-        <Button x:Name="OpenBtn" Content="Open file" Style="{StaticResource Flat}" Margin="0,0,14,0"/>
+        <Button x:Name="OpenBtn" Content="Open file" Style="{StaticResource Flat}" Margin="0,0,8,0"/>
+        <Button x:Name="PrintBtn" Content="&#x1F5A8;  Print sheet" Style="{StaticResource Flat}" Margin="0,0,14,0"
+                ToolTip="Print an A4 page with every key, its controller button and what it does"/>
         <Button x:Name="SaveBtn" Content="Save &amp; apply" Style="{StaticResource AccentBtn}"/>
       </StackPanel>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -868,6 +871,147 @@ function Update-TuningLabels {
     Update-Curve
 }
 
+# ---------------------------------------------------------------- A4 key sheet
+$A4 = New-Object Windows.Size 793.7, 1122.5     # 210 x 297 mm at 96 dpi
+function New-PrintChip([string]$t) {
+    $b = New-Object Windows.Controls.Border
+    $b.CornerRadius = New-Object Windows.CornerRadius 8; $b.Padding = New-Thickness 6 1 6 1
+    $b.MinWidth = 36; $b.HorizontalAlignment = 'Left'; $b.VerticalAlignment = 'Center'
+    if ($t -and $Chip.ContainsKey($t)) {
+        $ci = $Chip[$t]
+        if ($t -in 'A', 'B', 'X', 'Y') { $b.Background = Get-Brush $ci[1]; $fg = $ci[2] } else { $b.Background = Get-Brush '#E6E8EE'; $fg = '#1C1F26' }
+        $text = switch ($t) { 'MENU' { 'Menu' } 'VIEW' { 'View' } default { $ci[0] } }
+    } else { $b.Background = Get-Brush '#FFE9D6'; $fg = '#7A3A00'; $text = $t }
+    $tx = New-Text $text 9.5 $fg -Bold; $tx.HorizontalAlignment = 'Center'; $b.Child = $tx
+    $b
+}
+# items: @{ Keys; Pad; Action }
+function New-PrintTable([string]$title, [string]$sub, $items) {
+    $sp = New-Object Windows.Controls.StackPanel
+    if ($title) {
+    [void]$sp.Children.Add((New-Text $title 14 '#111318' -Bold))
+    $s = New-Text $sub 9 '#6B7182'; $s.TextWrapping = 'Wrap'; $s.TextTrimming = 'None'; $s.Margin = New-Thickness 0 1 0 6; [void]$sp.Children.Add($s)
+    }
+    $mk = {
+        param($a, $b, $c, [bool]$head, [bool]$zebra)
+        $row = New-Object Windows.Controls.Border
+        $row.Padding = New-Thickness 6 3 6 3
+        if ($zebra) { $row.Background = Get-Brush '#F4F5F8' }
+        if ($head) { $row.BorderBrush = Get-Brush '#1C1F26'; $row.BorderThickness = New-Thickness 0 0 0 1.2; $row.Margin = New-Thickness 0 0 0 2 }
+        $g = New-Object Windows.Controls.Grid
+        foreach ($w in 104, 52, 0) {
+            $cd = New-Object Windows.Controls.ColumnDefinition
+            $cd.Width = if ($w) { New-Object Windows.GridLength $w } else { New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star) }
+            $g.ColumnDefinitions.Add($cd)
+        }
+        if ($head) {
+            $cells = @((New-Text $a 8 '#6B7182' -Bold), (New-Text $b 8 '#6B7182' -Bold), (New-Text $c 8 '#6B7182' -Bold))
+        } else {
+            $k = New-Text $a 10 '#111318' -Bold; $k.TextWrapping = 'Wrap'; $k.TextTrimming = 'None'
+            $d = New-Text $c 10 '#2A2E38'; $d.TextWrapping = 'Wrap'; $d.TextTrimming = 'None'
+            $cells = @($k, (New-PrintChip $b), $d)
+        }
+        for ($i = 0; $i -lt 3; $i++) { [Windows.Controls.Grid]::SetColumn($cells[$i], $i); [void]$g.Children.Add($cells[$i]) }
+        $row.Child = $g; $row
+    }
+    [void]$sp.Children.Add((& $mk 'KEY' 'PAD' 'WHAT IT DOES' $true $false))
+    $z = $false
+    foreach ($it in $items) { [void]$sp.Children.Add((& $mk $it.Keys $it.Pad $it.Action $false $z)); $z = -not $z }
+    $sp
+}
+function Get-PrintItems([string]$tab) {
+    $tbl = $script:State[$tab]
+    foreach ($r in $Rows[$tab]) {
+        $keys = Get-BoundKeys $tbl $r.T
+        if (-not $keys) { continue }
+        @{ Keys = (($keys | ForEach-Object { if ($_ -in 'UP', 'DOWN', 'LEFT', 'RIGHT') { 'Arrow ' + (Get-KeyLabel $_) } else { Get-KeyLabel $_ } }) -join ' / '); Pad = $r.T; Action = ($r.Name -replace '\s+·\s+', ' · ') }
+    }
+}
+function New-TwoColumns {
+    $g = New-Object Windows.Controls.Grid
+    foreach ($w in 1, 0, 1) {
+        $cd = New-Object Windows.Controls.ColumnDefinition
+        $cd.Width = if ($w) { New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star) } else { New-Object Windows.GridLength 22 }
+        $g.ColumnDefinitions.Add($cd)
+    }
+    $g
+}
+function New-SheetPage {
+    $page = New-Object Windows.Documents.FixedPage
+    $page.Width = $A4.Width; $page.Height = $A4.Height; $page.Background = [Windows.Media.Brushes]::White
+    $root = New-Object Windows.Controls.StackPanel
+    $root.Width = $A4.Width - 80; [Windows.Documents.FixedPage]::SetLeft($root, 40); [Windows.Documents.FixedPage]::SetTop($root, 34)
+
+    # Header: accent bar, title, layout name.
+    $bar = New-Object Windows.Controls.Border; $bar.Height = 6; $bar.CornerRadius = New-Object Windows.CornerRadius 3
+    $bar.Background = New-Gradient '#FF5E8A' '#FF9F43' 0; [void]$root.Children.Add($bar)
+    $title = New-Text 'Keyboard & mouse controls' 22 '#111318'; $title.FontWeight = [Windows.FontWeights]::Bold
+    $title.Margin = New-Thickness 0 10 0 0; [void]$root.Children.Add($title)
+    $sigF = Get-Signature $script:State.foot; $sigD = Get-Signature $script:State.drive
+    $layout = ($Presets | Where-Object { (Get-Signature (New-Table $_.foot)) -eq $sigF -and (Get-Signature (New-Table $_.drive)) -eq $sigD } | Select-Object -First 1).Name
+    if (-not $layout) { $layout = 'Custom layout' }
+    $st = New-Text "$layout  ·  VIctory Controls  ·  $(Get-Date -Format 'd MMMM yyyy')" 10 '#6B7182'
+    $st.Margin = New-Thickness 0 2 0 14; [void]$root.Children.Add($st)
+
+    # On foot and driving side by side.
+    $two = New-TwoColumns
+    $foot = New-PrintTable 'On foot' 'Caps Lock off' @(Get-PrintItems 'foot')
+    $drive = New-PrintTable 'Driving' 'Caps Lock on' @(Get-PrintItems 'drive')
+    [Windows.Controls.Grid]::SetColumn($foot, 0); [Windows.Controls.Grid]::SetColumn($drive, 2)
+    [void]$two.Children.Add($foot); [void]$two.Children.Add($drive)
+    [void]$root.Children.Add($two)
+
+    # Cheat keys, in two columns.
+    $cheatItems = @(foreach ($k in $script:Macros.Keys) {
+            $spec = $script:Macros[$k]; $c = $Cheats | Where-Object { (Get-CheatSpec $_) -eq $spec } | Select-Object -First 1
+            if ($c) { @{ Keys = Get-KeyLabel $k; Pad = 'cheat'; Action = "$($c.Name)    " + (Get-CheatArrows $c) } }
+            else { @{ Keys = Get-KeyLabel $k; Pad = 'macro'; Action = 'Custom macro' } }
+        })
+    if ($cheatItems) {
+        $half = [math]::Ceiling($cheatItems.Count / 2)
+        $ch = New-TwoColumns
+        $ct = New-Text 'Cheat keys' 14 '#111318' -Bold; $ct.Margin = New-Thickness 0 18 0 0; [void]$root.Children.Add($ct)
+        $cs = New-Text 'Each key opens the phone, holds LB + RB and enters the d-pad code. Cheats work after the story, once unlocked, and turn off saving.' 9 '#6B7182'
+        $cs.TextWrapping = 'Wrap'; $cs.TextTrimming = 'None'; $cs.Margin = New-Thickness 0 1 0 6; [void]$root.Children.Add($cs)
+        $a = New-PrintTable '' '' @($cheatItems[0..($half - 1)])
+        [Windows.Controls.Grid]::SetColumn($a, 0); [void]$ch.Children.Add($a)
+        if ($cheatItems.Count -gt 1) {
+            $b = New-PrintTable '' '' @($cheatItems[$half..($cheatItems.Count - 1)])
+            [Windows.Controls.Grid]::SetColumn($b, 2); [void]$ch.Children.Add($b)
+        }
+        [void]$root.Children.Add($ch)
+    }
+
+    # Footer tips.
+    $tip = New-Object Windows.Controls.Border
+    $tip.Margin = New-Thickness 0 18 0 0; $tip.Padding = New-Thickness 12 8 12 8; $tip.CornerRadius = New-Object Windows.CornerRadius 8
+    $tip.Background = Get-Brush '#F4F5F8'
+    $tu = $script:Tuning
+    $tt = New-Text ("Mouse moves the camera (sensitivity $($tu.sens.ToString('0.00', $Inv))$(if ($tu.invert_y) { ', Y inverted' })).   " +
+        'Caps Lock switches between on-foot and driving keys.   F1 opens the VIctory menu.') 9.5 '#2A2E38'
+    $tt.TextWrapping = 'Wrap'; $tt.TextTrimming = 'None'; $tip.Child = $tt
+    [void]$root.Children.Add($tip)
+
+    [void]$page.Children.Add($root)
+    $page.Measure($A4); $page.Arrange((New-Object Windows.Rect $A4)); $page.UpdateLayout()
+    $page
+}
+function Invoke-PrintSheet {
+    try {
+        Add-Type -AssemblyName ReachFramework, System.Printing
+        $pd = New-Object Windows.Controls.PrintDialog
+        try { $pd.PrintTicket.PageMediaSize = New-Object System.Printing.PageMediaSize ([System.Printing.PageMediaSizeName]::ISOA4) } catch { }
+        if (-not $pd.ShowDialog()) { Set-Status 'Printing cancelled' '#8A90A0'; return }
+        $doc = New-Object Windows.Documents.FixedDocument
+        $doc.DocumentPaginator.PageSize = $A4
+        $pc = New-Object Windows.Documents.PageContent
+        $pc.Child = New-SheetPage
+        [void]$doc.Pages.Add($pc)
+        $pd.PrintDocument($doc.DocumentPaginator, 'VIctory Controls - key sheet')
+        Set-Status 'Key sheet sent to the printer'
+    } catch { Set-Status "Could not print: $($_.Exception.Message)" '#E5484D' }
+}
+
 # ---------------------------------------------------------------- key capture
 $script:ListenTimer = New-Object Windows.Threading.DispatcherTimer
 $script:ListenTimer.Interval = [TimeSpan]::FromSeconds(6)
@@ -1014,6 +1158,16 @@ if (-not ($start.bad -and $start.bad.Count)) {
     Set-Status $(if (Test-Path $BindsFile) { "Editing $BindsFile" } else { 'No keybinds file yet: showing the built-in layout' })
 }
 Update-Profiles
+$ui.PrintBtn.Add_Click({ Invoke-PrintSheet })
+if ($PrintPreview) {
+    $page = New-SheetPage
+    $bmp = New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$A4.Width), ([int]$A4.Height), 96, 96, ([Windows.Media.PixelFormats]::Pbgra32)
+    $bmp.Render($page)
+    $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder
+    $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bmp))
+    $fs = [IO.File]::Create($PrintPreview); $enc.Save($fs); $fs.Close()
+    return
+}
 $capsTimer.Start()
 if ($Screenshot) {
     Set-Status 'Ready'

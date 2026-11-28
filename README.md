@@ -15,7 +15,8 @@ keyboard/mouse input turned on (`VICTORY_KBM=1`).
 In game, Caps Lock switches between the on-foot and driving keys.
 
 Presets: the default layout, plus GTA III, Vice City, GTA IV and GTA V
-style. Profiles let you keep a layout per game.
+style. Profiles let you keep a layout per game. **Print sheet** prints an A4
+overview of every key, its controller button and what it does.
 
 The Cheats tab puts GTA VI cheat codes on a single key (phone, LB+RB, d-pad
 code). They only work once the game has unlocked them, after the story.
