@@ -1,0 +1,34 @@
+# VIctory Controls
+
+Keyboard and mouse layout editor for games running on VIctory with
+keyboard/mouse input turned on (`VICTORY_KBM=1`).
+
+![screenshot](docs/screenshot.png)
+
+## Usage
+
+1. Download the zip (Code → Download ZIP) and extract it.
+2. Double-click `Run.bat`.
+3. Pick a preset, or click a key and press the one you want instead.
+4. Hit **Save & apply** and start the game.
+
+In game, Caps Lock switches between the on-foot and driving keys.
+
+Presets: the default layout, plus GTA III, Vice City, GTA IV and GTA V
+style. Profiles let you keep a layout per game.
+
+The Cheats tab puts GTA VI cheat codes on a single key (phone, LB+RB, d-pad
+code). They only work once the game has unlocked them, after the story.
+
+## Notes
+
+- Needs a VIctory build that reads `keybinds.txt` (`VICTORY_KBM=1`). On its own
+  this tool does nothing.
+- Layouts are saved to `%LOCALAPPDATA%\victory\keybinds.txt`. The previous
+  file is kept as `keybinds.txt.bak`.
+- The game only sees a controller, so every key is mapped to a pad button.
+- Mouse wheel and numpad keys aren't supported yet.
+- Windows 10/11 only. It uses the built-in PowerShell, so there's nothing to
+  install.
+
+MIT license.
