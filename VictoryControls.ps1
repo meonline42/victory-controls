@@ -873,16 +873,87 @@ function Update-TuningLabels {
 
 # ---------------------------------------------------------------- A4 key sheet
 $A4 = New-Object Windows.Size 793.7, 1122.5     # 210 x 297 mm at 96 dpi
+# The pad column draws each button the way the game's own prompts show it, so an icon on screen can be
+# matched to its row by shape: A/B/X/Y in a ring, LB/RB as a tab, LT/RT as a filled trigger, L/R with a
+# press arrow for the sticks, a cross for the d-pad.
+$Ink = '#16181D'
+function New-PadIcon([string]$t) {
+    $mkText = { param($s, $size, $fg) $x = New-Text $s $size $fg -Bold; $x.FontWeight = [Windows.FontWeights]::Black; $x.HorizontalAlignment = 'Center'; $x.VerticalAlignment = 'Center'; $x }
+    $b = New-Object Windows.Controls.Border
+    $b.VerticalAlignment = 'Center'; $b.HorizontalAlignment = 'Left'; $b.Height = 20
+    switch -Regex ($t) {
+        '^[ABXY]$' {
+            $b.Width = 20; $b.CornerRadius = New-Object Windows.CornerRadius 10
+            $b.Background = [Windows.Media.Brushes]::White; $b.BorderBrush = Get-Brush $Ink; $b.BorderThickness = New-Thickness 1.6 1.6 1.6 1.6
+            $b.Child = & $mkText $t 10.5 $Ink
+        }
+        '^[LR]B$' {
+            $b.Width = 28; $b.CornerRadius = New-Object Windows.CornerRadius 7, 7, 4, 4
+            $b.Background = [Windows.Media.Brushes]::White; $b.BorderBrush = Get-Brush $Ink; $b.BorderThickness = New-Thickness 1.6 1.6 1.6 1.6
+            $b.Child = & $mkText $t 9 $Ink
+        }
+        '^[LR]T$' {
+            $b.Width = 26
+            $b.CornerRadius = if ($t -eq 'RT') { New-Object Windows.CornerRadius 2, 10, 3, 3 } else { New-Object Windows.CornerRadius 10, 2, 3, 3 }
+            $b.Background = Get-Brush $Ink; $b.Child = & $mkText $t 9 '#FFFFFF'
+        }
+        '^[LR]3$' {
+            # Stick press: the letter in a ring, a small arrow on top pointing in.
+            $g = New-Object Windows.Controls.Grid; $g.Width = 22; $g.Height = 22
+            $ring = New-Object Windows.Controls.Border; $ring.Width = 19; $ring.Height = 19; $ring.CornerRadius = New-Object Windows.CornerRadius 9.5
+            $ring.VerticalAlignment = 'Bottom'; $ring.Background = [Windows.Media.Brushes]::White; $ring.BorderBrush = Get-Brush $Ink; $ring.BorderThickness = New-Thickness 1.6 1.6 1.6 1.6
+            $ring.Child = & $mkText $t.Substring(0, 1) 10 $Ink
+            $arrow = New-Object Windows.Shapes.Path; $arrow.Data = [Windows.Media.Geometry]::Parse('M 0,0 L 7,0 L 3.5,4 Z')
+            $arrow.Fill = Get-Brush $Ink; $arrow.HorizontalAlignment = 'Center'; $arrow.VerticalAlignment = 'Top'; $arrow.Margin = New-Thickness 0 -2 0 0
+            [void]$g.Children.Add($ring); [void]$g.Children.Add($arrow)
+            $b.Height = 22; $b.Child = $g
+        }
+        '^D(UP|DOWN|LEFT|RIGHT)$' {
+            # D-pad: the cross, the direction pressed in ink, the rest grey.
+            $c = New-Object Windows.Controls.Canvas; $c.Width = 20; $c.Height = 20
+            $arms = @{ UP = 'M 7,0 H 13 V 7 H 7 Z'; DOWN = 'M 7,13 H 13 V 20 H 7 Z'; LEFT = 'M 0,7 H 7 V 13 H 0 Z'; RIGHT = 'M 13,7 H 20 V 13 H 13 Z' }
+            $hub = New-Object Windows.Shapes.Path; $hub.Data = [Windows.Media.Geometry]::Parse('M 7,7 H 13 V 13 H 7 Z'); $hub.Fill = Get-Brush '#B9BDC7'
+            [void]$c.Children.Add($hub)
+            foreach ($k in $arms.Keys) {
+                $p = New-Object Windows.Shapes.Path; $p.Data = [Windows.Media.Geometry]::Parse($arms[$k])
+                $p.Fill = Get-Brush $(if ($t -eq "D$k") { $Ink } else { '#B9BDC7' }); [void]$c.Children.Add($p)
+            }
+            $b.Width = 20; $b.Child = $c
+        }
+        '^[LR]S_(UP|DOWN|LEFT|RIGHT)$' {
+            # Stick moved: the letter in a ring with the direction beside it.
+            $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
+            $ring = New-Object Windows.Controls.Border; $ring.Width = 19; $ring.Height = 19; $ring.CornerRadius = New-Object Windows.CornerRadius 9.5
+            $ring.Background = Get-Brush '#E9EBF0'; $ring.BorderBrush = Get-Brush $Ink; $ring.BorderThickness = New-Thickness 1.2 1.2 1.2 1.2
+            $ring.Child = & $mkText $t.Substring(0, 1) 9.5 $Ink
+            $dir = @{ UP = '↑'; DOWN = '↓'; LEFT = '←'; RIGHT = '→' }[$t.Substring(3)]
+            $ar = & $mkText $dir 11 $Ink; $ar.Margin = New-Thickness 2 0 0 0
+            [void]$sp.Children.Add($ring); [void]$sp.Children.Add($ar); $b.Child = $sp
+        }
+        '^(MENU|VIEW)$' {
+            $b.Width = 20; $b.CornerRadius = New-Object Windows.CornerRadius 10
+            $b.Background = [Windows.Media.Brushes]::White; $b.BorderBrush = Get-Brush $Ink; $b.BorderThickness = New-Thickness 1.4 1.4 1.4 1.4
+            $b.Child = & $mkText $(if ($t -eq 'MENU') { '☰' } else { '⧉' }) 9.5 $Ink
+        }
+        default { return $null }
+    }
+    $b
+}
 function New-PrintChip([string]$t) {
+    # One icon, or several for a key that presses buttons together ("LB+RB").
+    $parts = @($t -split '\s*\+\s*' | Where-Object { $_ })
+    $icons = @(foreach ($p in $parts) { New-PadIcon $p })
+    if ($parts.Count -and $icons.Count -eq $parts.Count -and -not ($icons -contains $null)) {
+        if ($icons.Count -eq 1) { return $icons[0] }
+        $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.VerticalAlignment = 'Center'
+        foreach ($i in $icons) { $i.Margin = New-Thickness 0 0 2 0; [void]$sp.Children.Add($i) }
+        return $sp
+    }
     $b = New-Object Windows.Controls.Border
     $b.CornerRadius = New-Object Windows.CornerRadius 8; $b.Padding = New-Thickness 6 1 6 1
     $b.MinWidth = 36; $b.HorizontalAlignment = 'Left'; $b.VerticalAlignment = 'Center'
-    if ($t -and $Chip.ContainsKey($t)) {
-        $ci = $Chip[$t]
-        if ($t -in 'A', 'B', 'X', 'Y') { $b.Background = Get-Brush $ci[1]; $fg = $ci[2] } else { $b.Background = Get-Brush '#E6E8EE'; $fg = '#1C1F26' }
-        $text = switch ($t) { 'MENU' { 'Menu' } 'VIEW' { 'View' } default { $ci[0] } }
-    } else { $b.Background = Get-Brush '#FFE9D6'; $fg = '#7A3A00'; $text = $t }
-    $tx = New-Text $text 9.5 $fg -Bold; $tx.HorizontalAlignment = 'Center'; $b.Child = $tx
+    $b.Background = Get-Brush '#FFE9D6'
+    $tx = New-Text $t 9.5 '#7A3A00' -Bold; $tx.HorizontalAlignment = 'Center'; $b.Child = $tx
     $b
 }
 # items: @{ Keys; Pad; Action }
@@ -899,7 +970,7 @@ function New-PrintTable([string]$title, [string]$sub, $items) {
         if ($zebra) { $row.Background = Get-Brush '#F4F5F8' }
         if ($head) { $row.BorderBrush = Get-Brush '#1C1F26'; $row.BorderThickness = New-Thickness 0 0 0 1.2; $row.Margin = New-Thickness 0 0 0 2 }
         $g = New-Object Windows.Controls.Grid
-        foreach ($w in 104, 52, 0) {
+        foreach ($w in 100, 62, 0) {
             $cd = New-Object Windows.Controls.ColumnDefinition
             $cd.Width = if ($w) { New-Object Windows.GridLength $w } else { New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star) }
             $g.ColumnDefinitions.Add($cd)
