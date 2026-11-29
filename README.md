@@ -21,6 +21,10 @@ overview of every key, its controller button and what it does.
 The Cheats tab puts GTA VI cheat codes on a single key (phone, LB+RB, d-pad
 code). They only work once the game has unlocked them, after the story.
 
+**G** hotwires a car: hold it and both sticks roll up from the bottom, like
+the in-game prompt. Speed and how far they turn are under the tuning settings
+(`spin_ms`, `spin_deg`). Needs a VIctory build that knows `SPIN`.
+
 ## Notes
 
 - Needs a VIctory build that reads `keybinds.txt` (`VICTORY_KBM=1`). On its own

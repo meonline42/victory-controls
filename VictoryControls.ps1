@@ -28,8 +28,8 @@ function ConvertTo-KeyName([string]$k) {
     if ($n -match '^F(\d{1,2})$' -and [int]$Matches[1] -ge 2 -and [int]$Matches[1] -le 12) { return $n }
     $null
 }
-$Targets = 'A B X Y LB RB LT RT L3 R3 MENU VIEW DUP DDOWN DLEFT DRIGHT LS_UP LS_DOWN LS_LEFT LS_RIGHT RS_UP RS_DOWN RS_LEFT RS_RIGHT' -split ' '
-$TargetAlias = @{ LS = 'L3'; RS = 'R3'; START = 'MENU'; SELECT = 'VIEW'; DPAD_UP = 'DUP'; DPAD_DOWN = 'DDOWN'; DPAD_LEFT = 'DLEFT'; DPAD_RIGHT = 'DRIGHT' }
+$Targets = 'A B X Y LB RB LT RT L3 R3 MENU VIEW DUP DDOWN DLEFT DRIGHT LS_UP LS_DOWN LS_LEFT LS_RIGHT RS_UP RS_DOWN RS_LEFT RS_RIGHT SPIN' -split ' '
+$TargetAlias = @{ SPIN_CW = 'SPIN';LS = 'L3'; RS = 'R3'; START = 'MENU'; SELECT = 'VIEW'; DPAD_UP = 'DUP'; DPAD_DOWN = 'DDOWN'; DPAD_LEFT = 'DLEFT'; DPAD_RIGHT = 'DRIGHT' }
 function ConvertTo-TargetName([string]$t) {
     $n = $t.Trim().ToUpperInvariant()
     if ($TargetAlias.ContainsKey($n)) { $n = $TargetAlias[$n] }
@@ -63,14 +63,14 @@ $Rows = @{
         'Movement|LS_UP|Walk forward', 'Movement|LS_DOWN|Walk backward', 'Movement|LS_LEFT|Walk left', 'Movement|LS_RIGHT|Walk right',
         'Movement|A|Sprint  ·  select in menus', 'Movement|X|Jump  ·  climb', 'Movement|L3|Crouch  ·  stealth',
         'Combat|LT|Aim', 'Combat|RT|Shoot', 'Combat|B|Melee  ·  back in menus', 'Combat|RB|Take cover', 'Combat|LB|Weapon wheel',
-        'Actions|Y|Enter vehicle  ·  interact', 'Actions|R3|Look behind', 'Actions|VIEW|Map', 'Actions|MENU|Pause menu',
+        'Actions|Y|Enter vehicle  ·  interact', 'Actions|SPIN|Hotwire (hold: both sticks sweep up)', 'Actions|R3|Look behind', 'Actions|VIEW|Map', 'Actions|MENU|Pause menu',
         'D-pad|DUP|Phone', 'D-pad|DDOWN|D-pad down', 'D-pad|DLEFT|D-pad left', 'D-pad|DRIGHT|D-pad right',
         'Camera with keys (optional)|RS_UP|Look up', 'Camera with keys (optional)|RS_DOWN|Look down',
         'Camera with keys (optional)|RS_LEFT|Look left', 'Camera with keys (optional)|RS_RIGHT|Look right')
     drive = @(
         'Driving|RT|Accelerate', 'Driving|LT|Brake  ·  reverse', 'Driving|LS_LEFT|Steer left', 'Driving|LS_RIGHT|Steer right',
         'Driving|RB|Handbrake', 'Driving|LS_UP|Lean forward (bikes)', 'Driving|LS_DOWN|Lean back (bikes)',
-        'Vehicle|Y|Exit vehicle', 'Vehicle|LB|Aim  ·  drive-by', 'Vehicle|A|A button', 'Vehicle|X|X button', 'Vehicle|B|B button',
+        'Vehicle|Y|Exit vehicle', 'Vehicle|SPIN|Hotwire (hold: both sticks sweep up)','Vehicle|LB|Aim  ·  drive-by', 'Vehicle|A|A button', 'Vehicle|X|X button', 'Vehicle|B|B button',
         'Vehicle|L3|Horn', 'Vehicle|R3|Look behind',
         'Menus|VIEW|Map', 'Menus|MENU|Pause menu',
         'D-pad|DUP|Phone', 'D-pad|DDOWN|D-pad down', 'D-pad|DLEFT|D-pad left  ·  radio', 'D-pad|DRIGHT|D-pad right  ·  radio',
@@ -84,14 +84,16 @@ $Generic = @{ A = 'A button'; B = 'B button'; X = 'X button'; Y = 'Y button'; LB
     LT = 'Left trigger'; RT = 'Right trigger'; L3 = 'Left stick click'; R3 = 'Right stick click'; MENU = 'Menu button'
     VIEW = 'View button'; DUP = 'D-pad up'; DDOWN = 'D-pad down'; DLEFT = 'D-pad left'; DRIGHT = 'D-pad right'
     LS_UP = 'Left stick up'; LS_DOWN = 'Left stick down'; LS_LEFT = 'Left stick left'; LS_RIGHT = 'Left stick right'
-    RS_UP = 'Right stick up'; RS_DOWN = 'Right stick down'; RS_LEFT = 'Right stick left'; RS_RIGHT = 'Right stick right' }
+    RS_UP = 'Right stick up'; RS_DOWN = 'Right stick down'; RS_LEFT = 'Right stick left'; RS_RIGHT = 'Right stick right'
+    SPIN = 'Both sticks sweep up (hotwire)' }
 # Chip: text, background, text colour.
 $Chip = @{ A = 'A', '#5DBB3F', '#0B1A06'; B = 'B', '#E5484D', '#FFFFFF'; X = 'X', '#3D8EF0', '#FFFFFF'; Y = 'Y', '#F5C518', '#1A1400'
     LB = 'LB', '#2B303C', '#DDE1EA'; RB = 'RB', '#2B303C', '#DDE1EA'; LT = 'LT', '#2B303C', '#DDE1EA'; RT = 'RT', '#2B303C', '#DDE1EA'
     L3 = 'L3', '#2B303C', '#DDE1EA'; R3 = 'R3', '#2B303C', '#DDE1EA'; MENU = '☰', '#2B303C', '#DDE1EA'; VIEW = '⧉', '#2B303C', '#DDE1EA'
     DUP = '✚ ↑', '#262A35', '#B8BECC'; DDOWN = '✚ ↓', '#262A35', '#B8BECC'; DLEFT = '✚ ←', '#262A35', '#B8BECC'; DRIGHT = '✚ →', '#262A35', '#B8BECC'
     LS_UP = 'L ↑', '#1F2A3A', '#9CC3FF'; LS_DOWN = 'L ↓', '#1F2A3A', '#9CC3FF'; LS_LEFT = 'L ←', '#1F2A3A', '#9CC3FF'; LS_RIGHT = 'L →', '#1F2A3A', '#9CC3FF'
-    RS_UP = 'R ↑', '#2E2238', '#E2A8FF'; RS_DOWN = 'R ↓', '#2E2238', '#E2A8FF'; RS_LEFT = 'R ←', '#2E2238', '#E2A8FF'; RS_RIGHT = 'R →', '#2E2238', '#E2A8FF' }
+    RS_UP = 'R ↑', '#2E2238', '#E2A8FF'; RS_DOWN = 'R ↓', '#2E2238', '#E2A8FF'; RS_LEFT = 'R ←', '#2E2238', '#E2A8FF'; RS_RIGHT = 'R →', '#2E2238', '#E2A8FF'
+    SPIN = 'L+R ⟳', '#3A2A14', '#FFC37A' }
 
 # ---------------------------------------------------------------- layouts
 # "KEY=TARGET; KEY=T1+T2"
@@ -100,8 +102,8 @@ $Wasd = 'W=LS_UP; S=LS_DOWN; A=LS_LEFT; D=LS_RIGHT'
 $Steer = 'W=RT; S=LT; A=LS_LEFT; D=LS_RIGHT'
 # The layer's own layout (kbm.rs default_binds): what a deleted line falls back to.
 $Defaults = @{
-    foot  = "$Menus; M=VIEW; F=Y; E=Y; C=R3; TAB=LB; $Wasd; RMB=LT; LMB=RT; LSHIFT=A; SPACE=X; Q=RB; R=B; LCTRL=L3"
-    drive = "$Menus; M=VIEW; F=Y; E=Y; C=R3; TAB=LB; $Steer; SPACE=RB; LSHIFT=A; LMB=RB; RMB=LB; Q=X; R=B; LCTRL=L3"
+    foot  = "$Menus; M=VIEW; F=Y; E=Y; C=R3; TAB=LB; G=SPIN; $Wasd; RMB=LT; LMB=RT; LSHIFT=A; SPACE=X; Q=RB; R=B; LCTRL=L3"
+    drive = "$Menus; M=VIEW; F=Y; E=Y; C=R3; TAB=LB; G=SPIN; $Steer; SPACE=RB; LSHIFT=A; LMB=RB; RMB=LB; Q=X; R=B; LCTRL=L3"
 }
 $Presets = @(
     [pscustomobject]@{ Name = 'VIctory default'; Sub = 'The built-in layout, made for GTA VI'; C1 = '#FF5E8A'; C2 = '#FFB347'
@@ -119,6 +121,8 @@ $Presets = @(
         foot = 'ESC=MENU; ENTER=A; BACK=B; 1=DUP; 2=DDOWN; 3=DLEFT; 4=DRIGHT; M=VIEW; W=LS_UP; UP=LS_UP; S=LS_DOWN; DOWN=LS_DOWN; A=LS_LEFT; LEFT=LS_LEFT; D=LS_RIGHT; RIGHT=LS_RIGHT; LMB=RT; LCTRL=RT; RMB=LT; SPACE=A; LSHIFT=X; F=Y; Q=LB; E=LB; C=R3; R=B; Z=L3; X=RB'
         drive = 'ESC=MENU; ENTER=A; BACK=B; 1=DUP; 2=DDOWN; 3=DLEFT; 4=DRIGHT; M=VIEW; W=RT; UP=RT; S=LT; DOWN=LT; A=LS_LEFT; LEFT=LS_LEFT; D=LS_RIGHT; RIGHT=LS_RIGHT; SPACE=RB; LMB=RB; LCTRL=RB; RMB=LB; Q=RS_LEFT; E=RS_RIGHT; C=R3; H=L3; F=Y; LSHIFT=A; R=B; TAB=LB' }
 )
+# Every preset hotwires on G (none of them uses G otherwise).
+foreach ($p in $Presets) { foreach ($t in 'foot', 'drive') { if ($p.$t -notmatch '(^|; )G=') { $p.$t += '; G=SPIN' } } }
 
 # ---------------------------------------------------------------- cheats (macro keys)
 # GTA VI on Xbox: phone up (d-pad up), hold LB + RB, type the d-pad code. Codes as published by Pure Xbox
@@ -184,7 +188,7 @@ function New-Table([string]$spec) {
     $t
 }
 function Copy-Table($src) { $t = [ordered]@{}; foreach ($k in $src.Keys) { $l = New-List; $l.AddRange($src[$k]); $t[$k] = $l }; $t }
-function New-Tuning { @{ sens = 1.0; deadzone = 0.20; curve = 0.6; smooth_ms = 30.0; invert_y = $false; macro_tap_ms = 150.0; macro_gap_ms = 150.0 } }
+function New-Tuning { @{ sens = 1.0; deadzone = 0.20; curve = 0.6; smooth_ms = 30.0; invert_y = $false; macro_tap_ms = 150.0; macro_gap_ms = 150.0; spin_ms = 2000.0; spin_deg = 220.0 } }
 function Set-Tuning($tu, [string]$name, [string]$value) {
     $v = $value.Trim(); $num = 0.0
     $isNum = [double]::TryParse($v, [Globalization.NumberStyles]::Float, $Inv, [ref]$num)
@@ -196,6 +200,8 @@ function Set-Tuning($tu, [string]$name, [string]$value) {
         'invert_y' { $tu.invert_y = $v -in '1', 'true', 'yes', 'on'; return $true }
         'macro_tap_ms' { if ($isNum) { $tu.macro_tap_ms = [math]::Min(2000.0, [math]::Max(16.0, [double]$num)) }; return $isNum }
         'macro_gap_ms' { if ($isNum) { $tu.macro_gap_ms = [math]::Min(2000.0, [math]::Max(16.0, [double]$num)) }; return $isNum }
+        'spin_ms' { if ($isNum) { $tu.spin_ms = [math]::Min(5000.0, [math]::Max(100.0, [double]$num)) }; return $isNum }
+        'spin_deg' { if ($isNum) { $tu.spin_deg = [math]::Min(360.0, [math]::Max(10.0, [double]$num)) }; return $isNum }
     }
     $false
 }
@@ -242,6 +248,7 @@ function Format-Binds($state, $tuning, $macros) {
     & $w '#       LMB RMB MMB MB4 MB5 (mouse buttons) INSERT DELETE HOME END PAGEUP PAGEDOWN'
     & $w '# Pad:  A B X Y LB RB LT RT L3 R3 MENU VIEW DUP DDOWN DLEFT DRIGHT'
     & $w '#       LS_UP LS_DOWN LS_LEFT LS_RIGHT RS_UP RS_DOWN RS_LEFT RS_RIGHT    two at once: LB + RB'
+    & $w '#       SPIN: hotwire, held: both sticks sweep half a circle, bottom to top, towards each other'
     & $w '#       A key left empty (foot.R =) does nothing; a key not listed keeps the built-in binding.'
     & $w ''
     & $w '# ---- mouse feel ----'
@@ -250,6 +257,8 @@ function Format-Binds($state, $tuning, $macros) {
     & $w ('curve = ' + (Format-Number $tuning.curve))
     & $w ('smooth_ms = ' + (Format-Number $tuning.smooth_ms))
     & $w ('invert_y = ' + $(if ($tuning.invert_y) { '1' } else { '0' }))
+    & $w ('spin_ms = ' + (Format-Number $tuning.spin_ms) + '                # the hotwire sweep, bottom to top')
+    & $w ('spin_deg = ' + (Format-Number $tuning.spin_deg) + '               # how far round the hotwire sweep goes, from straight down (180 = straight up)')
     foreach ($tab in 'foot', 'drive') {
         & $w ''
         & $w $(if ($tab -eq 'foot') { '# ---- on foot (Caps Lock off) ----' } else { '# ---- driving (Caps Lock on) ----' })
